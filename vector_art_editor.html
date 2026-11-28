@@ -1459,7 +1459,7 @@
     const toolHints = {
       select: "クリックで選択、Shift+クリックで追加。ハンドルで拡大縮小、上のハンドルで回転します。",
       node: "パスをクリックすると頂点が出ます。頂点はドラッグで移動、Altクリックで削除、線をダブルクリックで追加。",
-      pen: "クリックで頂点を追加、ドラッグで曲線に。最初の点をクリックで閉じ、Enter・ダブルクリック・右クリックで確定し、選択ツールに戻ります。",
+      pen: "クリックで頂点を追加、ドラッグで曲線に。最初の点をクリックで閉じ、Enter・ダブルクリック・右クリックで確定します。",
       pencil: "ドラッグでそのまま線を描きます。線だけを見られるようマス目と選択枠は隠れます。",
       line: "ドラッグで直線を引きます。Shiftで角度を45度ずつに固定します。",
       rect: "ドラッグで四角を描きます。Shiftで正方形、Altで中心から描きます。",
@@ -2997,12 +2997,6 @@
       requestRender();
     }
 
-    // 確定後もペンのままだと次のクリックで意図せず新しいパスが始まるため、選択ツールへ戻す
-    function completePen(close) {
-      finishPen(close);
-      setTool("select");
-    }
-
     function cancelPen() {
       penDraft = null;
       requestRender();
@@ -3044,7 +3038,7 @@
       if (penDraft.nodes.length) {
         const first = penDraft.nodes[0];
         if (Math.hypot(snapped.x - first.x, snapped.y - first.y) < 10 / view.zoom) {
-          completePen(true);
+          finishPen(true);
           return;
         }
       }
@@ -4433,7 +4427,7 @@
 
     stage.addEventListener("dblclick", (event) => {
       if (activeTool === "pen") {
-        completePen(false);
+        finishPen(false);
         return;
       }
       const shape = hitShapeFromEvent(event);
@@ -4475,7 +4469,7 @@
     stage.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       if (activeTool === "pen" && penDraft) {
-        completePen(false);
+        finishPen(false);
       }
     });
 
@@ -4531,7 +4525,7 @@
       }
 
       if (event.key === "Enter" && penDraft) {
-        completePen(false);
+        finishPen(false);
         return;
       }
 
