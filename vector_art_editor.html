@@ -1459,7 +1459,7 @@
     const toolHints = {
       select: "クリックで選択、Shift+クリックで追加。ハンドルで拡大縮小、上のハンドルで回転します。",
       node: "パスをクリックすると頂点が出ます。頂点はドラッグで移動、Altクリックで削除、線をダブルクリックで追加。",
-      pen: "クリックで頂点を追加、ドラッグで曲線に。最初の点をクリックで閉じ、Enterかダブルクリックで確定します。",
+      pen: "クリックで頂点を追加、ドラッグで曲線に。最初の点をクリックで閉じ、Enter・ダブルクリック・右クリックで確定し、選択ツールに戻ります。",
       pencil: "ドラッグでそのまま線を描きます。線だけを見られるようマス目と選択枠は隠れます。",
       line: "ドラッグで直線を引きます。Shiftで角度を45度ずつに固定します。",
       rect: "ドラッグで四角を描きます。Shiftで正方形、Altで中心から描きます。",
@@ -1524,6 +1524,7 @@
     let pointerMode = null;
     let drag = null;
     let penDraft = null;
+    const isMac = /Mac/.test(navigator.platform);
     let editingNodePathId = null;
     let selectedNodeIndex = -1;
     let editingObjectId = null;
@@ -2996,6 +2997,12 @@
       requestRender();
     }
 
+    // 確定後もペンのままだと次のクリックで意図せず新しいパスが始まるため、選択ツールへ戻す
+    function completePen(close) {
+      finishPen(close);
+      setTool("select");
+    }
+
     function cancelPen() {
       penDraft = null;
       requestRender();
@@ -3037,7 +3044,7 @@
       if (penDraft.nodes.length) {
         const first = penDraft.nodes[0];
         if (Math.hypot(snapped.x - first.x, snapped.y - first.y) < 10 / view.zoom) {
-          finishPen(true);
+          completePen(true);
           return;
         }
       }
@@ -3084,6 +3091,10 @@
 
     function onPointerDown(event) {
       if (event.button === 2) {
+        return;
+      }
+      // Macのcontrol+クリックは右クリック扱い（後続のcontextmenuで確定する）なので、頂点を追加しない
+      if (event.ctrlKey && isMac && activeTool === "pen" && penDraft) {
         return;
       }
       stage.setPointerCapture(event.pointerId);
@@ -4422,7 +4433,7 @@
 
     stage.addEventListener("dblclick", (event) => {
       if (activeTool === "pen") {
-        finishPen(false);
+        completePen(false);
         return;
       }
       const shape = hitShapeFromEvent(event);
@@ -4460,7 +4471,13 @@
       requestRender();
     }, { passive: false });
 
-    stage.addEventListener("contextmenu", (event) => event.preventDefault());
+    // pointerdownのbutton判定だけではトラックパッドの副クリックやcontrol+クリックを拾えない環境があるため、contextmenuで確定する
+    stage.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      if (activeTool === "pen" && penDraft) {
+        completePen(false);
+      }
+    });
 
     window.addEventListener("keydown", (event) => {
       if (event.key === " " && !isTypingTarget(event.target)) {
@@ -4514,7 +4531,7 @@
       }
 
       if (event.key === "Enter" && penDraft) {
-        finishPen(false);
+        completePen(false);
         return;
       }
 
